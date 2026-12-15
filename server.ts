@@ -140,7 +140,8 @@ async function startServer() {
       if (!msg || typeof msg.type !== 'string') return;
 
       if (msg.type === 'room:create') {
-        const code = generateRoomCode();
+        const preferred = sanitizeText(msg.roomCode, 6).toUpperCase().replace(/[^A-Z0-9]/g, '');
+        const code = preferred.length >= 3 && !rooms.has(preferred) ? preferred : generateRoomCode();
         const world = createInitialWorld();
         const playerName = sanitizeText(msg.playerName, 14) || 'Guardião';
         const heroClass = validateHeroClass(msg.heroClass);

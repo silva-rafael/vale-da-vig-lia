@@ -230,22 +230,39 @@ export function GameViewport({
     }
 
     // Real WebSocket Connection for Online Co-op
+    if (!onlineRoomAction) return;
+    const roomAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const makeRoomCode = () => {
+      let c = '';
+      for (let i = 0; i < 4; i++) c += roomAlphabet[Math.floor(Math.random() * roomAlphabet.length)];
+      return c;
+    };
+    const targetRoom =
+      onlineRoomAction.kind === 'create'
+        ? makeRoomCode()
+        : onlineRoomAction.roomCode.trim().toUpperCase();
+
+    const envWsUrl = (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_WS_URL?.trim();
     const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const ws = new WebSocket(`${proto}//${window.location.host}/ws`);
+    const baseWsUrl = envWsUrl || `${proto}//${window.location.host}/ws`;
+    const sep = baseWsUrl.includes('?') ? '&' : '?';
+    const ws = new WebSocket(`${baseWsUrl}${sep}room=${encodeURIComponent(targetRoom)}`);
     wsRef.current = ws;
+    let joined = false;
+    let errorReported = false;
 
     ws.onopen = () => {
-      if (!onlineRoomAction) return;
       if (onlineRoomAction.kind === 'create') {
         sendWs({
           type: 'room:create',
+          roomCode: targetRoom,
           playerName: player1Name,
           heroClass: player1Class,
         });
       } else {
         sendWs({
           type: 'room:join',
-          roomCode: onlineRoomAction.roomCode,
+          roomCode: targetRoom,
           playerName: player1Name,
           heroClass: player1Class,
         });
@@ -261,8 +278,10 @@ export function GameViewport({
       }
 
       if (msg.type === 'room:error') {
+        errorReported = true;
         onRoomError(msg.message);
       } else if (msg.type === 'room:joined') {
+        joined = true;
         roomCodeRef.current = msg.roomCode;
         localIdsRef.current = [msg.playerId];
         worldRef.current = msg.state;
@@ -285,10 +304,25 @@ export function GameViewport({
     };
 
     ws.onerror = () => {
-      onRoomError('Não foi possível conectar ao servidor multiplayer.');
+      if (!errorReported && !joined) {
+        errorReported = true;
+        onRoomError(
+          'Não foi possível conectar ao WebSocket (/ws). Na Cloudflare, publique com Worker + Durable Objects (wrangler.jsonc) ou configure VITE_WS_URL.'
+        );
+      }
+    };
+
+    ws.onclose = () => {
+      if (!errorReported && !joined) {
+        errorReported = true;
+        onRoomError(
+          'Conexão WebSocket (/ws) encerrada. Verifique se o Worker com Durable Objects ou servidor Node está ativo.'
+        );
+      }
     };
 
     return () => {
+      errorReported = true;
       ws.close();
       wsRef.current = null;
     };

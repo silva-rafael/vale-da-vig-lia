@@ -209,6 +209,7 @@ export type ChatMessage = {
 export type ClientMessage =
   | {
       type: 'room:create';
+      roomCode?: string;
       playerName: string;
       heroClass: HeroClass;
     }
