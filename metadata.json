@@ -1,0 +1,6 @@
+{
+  "name": "Vale da Vigília",
+  "description": "RPG cooperativo top-down em pixel art de construção de comunidade, gerenciamento de recursos, ciclo dia e noite e monstros noturnos.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
